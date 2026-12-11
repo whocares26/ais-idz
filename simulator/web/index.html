@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Тендерный подбор — учебный сервис</title>
+  <link rel="stylesheet" href="/assets/tender.css">
+  <script src="/assets/tender.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <strong>Тендерный подбор</strong>
+    <a id="analytics" href="http://localhost:18080/events">Журнал событий в Activation AI ↗</a>
+  </header>
+  <main>
+    <header class="intro">
+      <p class="eyebrow">Учебный SaaS-сервис</p>
+      <h1>Персональная подборка тендеров</h1>
+      <p>Создайте демо-компанию, укажите, чем она занимается, и получите подборку закупок для её профиля. Компании, заказчики и закупки вымышлены.</p>
+    </header>
+    <div class="workspace">
+      <section id="action" aria-labelledby="heading" class="panel">
+        <h2 id="heading" tabindex="-1">Загружаем учебный сервис…</h2>
+        <div id="body"></div>
+        <p id="feedback" role="status" hidden></p>
+      </section>
+      <aside aria-label="Этапы работы">
+        <h2>Путь клиента</h2>
+        <ol id="progress"><li>Регистрация</li><li>Первый вход</li><li>Профиль компании</li><li>Получение подборки</li></ol>
+        <p id="identity" hidden></p>
+        <details><summary>Что увидит аналитик</summary><p>Activation AI принимает события о шагах. Первая полученная подборка означает активацию. Для прогноза используются первые 24 часа действий клиента.</p></details>
+        <button id="reset" type="button" class="secondary" hidden>Начать новую демонстрацию</button>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

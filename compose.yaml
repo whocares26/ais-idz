@@ -1,0 +1,95 @@
+x-python: &python
+  build: &python-build
+    context: .
+    dockerfile: backend/Dockerfile
+  image: activation-ai-python:local
+  environment:
+    PGHOST: db
+    PGUSER: activation
+    PGDATABASE: activation
+    PGPASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init-env.sh or configure .env}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    ANALYST_PASSWORD: ${ANALYST_PASSWORD:-}
+    SOURCE_KEY: ${SOURCE_KEY:-}
+    LIVE_SOURCE_KEY: ${LIVE_SOURCE_KEY:-}
+    OBSERVATION: ${OBSERVATION:-2026-12-01T12:00:00Z}
+    DEMO_CLOCK_ORIGIN: ${DEMO_CLOCK_ORIGIN:-2026-12-07T12:00:00Z}
+    ARTIFACTS: artifacts
+    SIMULATOR_URL: http://localhost:${SIMULATOR_PORT:-18081}
+    COOKIE_SECURE: ${COOKIE_SECURE:-0}
+  volumes:
+    - ./${ARTIFACT_DIR:-tender-artifacts}:/project/artifacts
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: activation
+      POSTGRES_DB: activation
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U activation -d activation']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  backend:
+    <<: *python
+    depends_on:
+      db:
+        condition: service_healthy
+    command: [sh, -ec, 'alembic -c backend/alembic.ini upgrade head && exec uvicorn app.api:app --host 0.0.0.0']
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+  frontend:
+    build: frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-18080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+  simulator:
+    build: *python-build
+    image: activation-ai-python:local
+    ports:
+      - "127.0.0.1:${SIMULATOR_PORT:-18081}:8010"
+    environment:
+      API_URL: http://backend:8000/api/v1
+      OBSERVATION: ${OBSERVATION:-2026-12-01T12:00:00Z}
+      DEMO_CLOCK_ORIGIN: ${DEMO_CLOCK_ORIGIN:-2026-12-07T12:00:00Z}
+      LIVE_SOURCE_KEY: ${LIVE_SOURCE_KEY:-}
+      ANALYTICS_URL: http://localhost:${WEB_PORT:-18080}
+    command: [uvicorn, simulator.web_app:app, --host, 0.0.0.0, --port, "8010"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8010/health')"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      backend:
+        condition: service_healthy
+  tools:
+    <<: *python
+    user: "${ARTIFACT_UID:-0}:${ARTIFACT_GID:-0}"
+    profiles: [tools]
+    environment:
+      PGHOST: db
+      PGUSER: activation
+      PGDATABASE: activation
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Configure .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD:-}
+      SOURCE_KEY: ${SOURCE_KEY:-}
+      OBSERVATION: ${OBSERVATION:-2026-12-01T12:00:00Z}
+      DEMO_CLOCK_ORIGIN: ${DEMO_CLOCK_ORIGIN:-2026-12-07T12:00:00Z}
+      API_URL: http://backend:8000/api/v1
+      LIVE_SOURCE_KEY: ${LIVE_SOURCE_KEY:-}
+      ARTIFACTS: artifacts
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  pgdata:
